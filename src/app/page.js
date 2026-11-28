@@ -1162,22 +1162,39 @@ export default function Home() {
     }
   };
 
-  const handleFormSubmit = (e) => {
+  const handleFormSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name || !formData.email || !formData.message) return;
     
     setFormStatus("sending");
     
-    // Simulate SQS queue / AWS Lambda dispatch
-    setTimeout(() => {
-      setFormStatus("success");
-      setFormData({ name: "", email: "", message: "" });
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(formData),
+      });
       
-      // Reset back to idle after 4 seconds
+      const data = await response.json();
+      
+      if (response.ok && data.success) {
+        setFormStatus("success");
+        setFormData({ name: "", email: "", message: "" });
+      } else {
+        console.error("Nodemailer error:", data.message);
+        setFormStatus("error");
+      }
+    } catch (err) {
+      console.error("Form submit network exception:", err);
+      setFormStatus("error");
+    } finally {
+      // Reset back to idle after 6 seconds
       setTimeout(() => {
         setFormStatus("idle");
-      }, 4000);
-    }, 1800);
+      }, 6000);
+    }
   };
 
   if (!mounted) {
@@ -1683,12 +1700,19 @@ export default function Home() {
                     </span>
                   )}
                   {formStatus === "success" && <>Dispatched Successfully! ✅</>}
+                  {formStatus === "error" && <>Failed to Send - Retry ⚠️</>}
                 </button>
               </form>
               
               {formStatus === "success" && (
                 <div className="form-success-banner mono" style={{ marginTop: "15px", fontSize: "12px", background: "rgba(16, 185, 129, 0.05)", border: "1px solid rgba(16, 185, 129, 0.2)", padding: "10px 14px", borderRadius: "8px", color: "#a7f3d0" }}>
-                  <span className="green-text">[OK]</span> SQS_Queue: Message dispatched to chaudharidurgesh493@gmail.com
+                  <span className="green-text">[OK]</span> SMTP_Relay: Message delivered to chaudharidurgesh493@gmail.com
+                </div>
+              )}
+
+              {formStatus === "error" && (
+                <div className="form-error-banner mono" style={{ marginTop: "15px", fontSize: "12px", background: "rgba(239, 68, 68, 0.05)", border: "1px solid rgba(239, 68, 68, 0.2)", padding: "10px 14px", borderRadius: "8px", color: "#fca5a5" }}>
+                  <span style={{ color: "#ef4444" }}>[FAIL]</span> Error delivering message. Please email directly at <a href="mailto:chaudharidurgesh493@gmail.com" style={{ color: "#38bdf8", textDecoration: "underline" }}>chaudharidurgesh493@gmail.com</a>
                 </div>
               )}
             </div>
